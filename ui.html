@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin: 0;
+    font: 12px/1.5 Inter, "Pretendard", "Malgun Gothic", sans-serif;
+    color: var(--figma-color-text, #222);
+    background: var(--figma-color-bg, #fff);
+  }
+  header {
+    flex: none;
+    padding: 12px;
+    background: var(--figma-color-bg, #fff);
+    border-bottom: 1px solid var(--figma-color-border, #e5e5e5);
+  }
+  .selection { margin-bottom: 8px; color: var(--figma-color-text-secondary, #666); word-break: break-all; }
+  .actions { display: flex; gap: 8px; }
+  button {
+    font: inherit;
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    border: 1px solid var(--figma-color-border, #ccc);
+    background: var(--figma-color-bg, #fff);
+    color: var(--figma-color-text, #222);
+  }
+  button.primary {
+    flex: 1;
+    border: none;
+    background: var(--figma-color-bg-brand, #0d99ff);
+    color: var(--figma-color-text-onbrand, #fff);
+    font-weight: 600;
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.link {
+    border: none;
+    padding: 0 4px;
+    background: none;
+    color: var(--figma-color-text-brand, #0d99ff);
+  }
+  .status { color: var(--figma-color-text-secondary, #666); }
+  .status.error { color: var(--figma-color-text-danger, #e03e1a); }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 16px; }
+  .bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 24px;
+    padding-left: 12px;
+    font-size: 11px;
+    border-top: 1px solid var(--figma-color-border, #e5e5e5);
+  }
+  .bar .status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .frame { padding: 12px 0; border-bottom: 1px solid var(--figma-color-border, #e5e5e5); }
+  .frame-title { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+  .frame > details { margin: 0; }
+  .frame-head { list-style: none; cursor: pointer; position: relative; padding-left: 16px; }
+  .frame-head::-webkit-details-marker { display: none; }
+  .frame-head::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 6px;
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid var(--figma-color-text-secondary, #666);
+    border-bottom: 1.5px solid var(--figma-color-text-secondary, #666);
+    transform: rotate(45deg);
+  }
+  .frame > details:not([open]) > .frame-head::before { transform: rotate(-45deg); top: 7px; }
+  .frame-head .summary { margin-bottom: 0; }
+  .frame-body { padding-top: 8px; }
+  .selection .count { color: var(--figma-color-text, #222); }
+  .overview {
+    margin: 12px 0 4px;
+    padding: 6px;
+    border-radius: 8px;
+    background: var(--figma-color-bg-secondary, #f5f5f5);
+  }
+  .overview-title { padding: 2px 4px 6px; font-size: 11px; color: var(--figma-color-text-secondary, #666); }
+  .overview-row {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+    padding: 5px 6px;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    text-align: left;
+  }
+  .overview-row:hover { background: var(--figma-color-bg-hover, #ebebeb); }
+  .overview-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .overview-value.fail { color: var(--figma-color-text-danger, #e03e1a); }
+  .overview-value.ok { color: var(--figma-color-text-success, #14ae5c); }
+  .summary { margin-bottom: 8px; }
+  .summary strong.fail { color: var(--figma-color-text-danger, #e03e1a); }
+  .summary strong.ok { color: var(--figma-color-text-success, #14ae5c); }
+  .shared {
+    margin: 8px 0;
+    padding: 8px;
+    border-radius: 6px;
+    background: var(--figma-color-bg-secondary, #f5f5f5);
+  }
+  .pair {
+    margin: 10px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--figma-color-border, #e5e5e5);
+    border-radius: 8px;
+  }
+  .pair-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 600; }
+  .pair .fix { margin: 2px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--figma-color-border, #e5e5e5); }
+  .pair ul { padding-left: 0; }
+  .pair li + li { border-top: 1px dashed var(--figma-color-border, #e5e5e5); }
+  .pair li { padding: 4px 0; }
+  .loading > div { white-space: pre-line; }
+  .loading .note { margin: 0; }
+  .loading { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 0; color: var(--figma-color-text-secondary, #666); text-align: center; }
+  .spinner {
+    width: 24px;
+    height: 24px;
+    border: 3px solid var(--figma-color-border, #e5e5e5);
+    border-top-color: var(--figma-color-bg-brand, #0d99ff);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  button .spinner { width: 12px; height: 12px; border-width: 2px; border-color: rgba(255, 255, 255, 0.4); border-top-color: #fff; display: inline-block; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--figma-color-icon-tertiary, #b3b3b3);
+    border: 3px solid transparent;
+    border-radius: 10px;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--figma-color-icon-secondary, #8c8c8c); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  .resize-handle {
+    flex: none;
+    align-self: flex-end;
+    width: 16px;
+    height: 16px;
+    cursor: nwse-resize;
+    background:
+      linear-gradient(135deg, transparent 50%, var(--figma-color-icon-tertiary, #b3b3b3) 50%, var(--figma-color-icon-tertiary, #b3b3b3) 58%, transparent 58%, transparent 70%, var(--figma-color-icon-tertiary, #b3b3b3) 70%, var(--figma-color-icon-tertiary, #b3b3b3) 78%, transparent 78%);
+  }
+  .swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    vertical-align: -2px;
+  }
+  .ratio { margin-left: auto; font-weight: 400; color: var(--figma-color-text-secondary, #666); }
+  .fix { margin: 2px 0 4px 16px; color: var(--figma-color-text-secondary, #666); }
+  ul { list-style: none; margin: 0; padding: 0 0 0 16px; }
+  li { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+  li .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li .value { color: var(--figma-color-text-secondary, #666); }
+  .why { display: block; white-space: normal; font-size: 11px; color: var(--figma-color-text-tertiary, #999); }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; color: var(--figma-color-text-secondary, #666); }
+  .note { font-size: 11px; color: var(--figma-color-text-tertiary, #999); margin: 4px 0 0 16px; }
+  .empty { padding: 24px 0; color: var(--figma-color-text-secondary, #666); text-align: center; }
+  header .notice {
+    margin-top: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.45;
+    background: var(--figma-color-bg-warning-tertiary, #fff4e0);
+    color: var(--figma-color-text, #222);
+  }
+  .guide { padding: 12px 0 0; font-size: 11px; color: var(--figma-color-text-secondary, #666); }
+  .guide details { margin-top: 8px; }
+  .guide ul { padding-left: 14px; list-style: disc; }
+  .guide li { display: list-item; padding: 1px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="selection" id="selection">프레임을 선택해 주세요.</div>
+  <div class="actions">
+    <button class="primary" id="scan" disabled>점검하기</button>
+    <button id="copy" disabled>결과 복사</button>
+  </div>
+  <div class="notice" id="notice"></div>
+</header>
+<main id="results">
+  <div class="empty">점검할 프레임(시안 한 화면)을 선택하고 「점검하기」를 누르세요.<br>여러 개를 선택하면 프레임별로 나눠 보여 줍니다.</div>
+  <div id="guide"></div>
+</main>
+<div class="bar">
+  <div class="status" id="status"></div>
+  <div class="resize-handle" id="resize" title="끌어서 창 크기 조절"></div>
+</div>
+
+<script>
+  const WHY_LABELS = {
+    '이미지 배경': '이미지 위 글자 — 픽셀로 측정',
+    '도형 배경': '도형 위 글자 — 픽셀로 측정',
+    '배경 불균일': '배경 밝기가 고르지 않음',
+    '사진 배경 근사': '복잡한 사진 — 밝기대로 묶어 측정',
+    '사진 배경 근사(하위 10%)': '복잡한 사진 — 가장 불리한 10% 기준',
+    '글자 여백 배경(하위 10%)': '글자 위아래 배경 중 가장 불리한 10% 기준',
+    '외곽선 기준': '외곽선 색과 그 바깥 배경으로 판정',
+    '글자색 단색 아님': '글자색이 그라데이션 등 단색이 아님',
+    '픽셀 측정 불가': '픽셀로 측정할 수 없음',
+  };
+
+  const NOTICE = '자동 점검 결과는 참고용입니다. 시안 단계의 사전 검수이며, 최종 판정은 실제 구현된 웹페이지 기준입니다. 결과가 이상하거나 「직접 확인」으로 나온 항목은 사람이 화면을 보고 판단해 주세요.';
+  const CRITERIA = [
+    '웹 접근성 명도 대비 WCAG 2.x AA 기준(KWCAG 2.2 「텍스트 콘텐츠의 명도 대비」와 같은 기준)',
+    '일반 텍스트 4.5 : 1 이상',
+    '큰 텍스트 3 : 1 이상 — 24px 이상, 또는 18.66px 이상이면서 굵기 Bold(700) 이상. SemiBold(600)는 일반 텍스트로 봄',
+    '아이콘 글꼴·기호 글자는 비텍스트로 보고 3 : 1 이상',
+    'AAA(7 : 1) 기준은 판정하지 않음',
+    '사진·그라데이션·도형 위 글자는 시안을 이미지로 그려 픽셀로 다시 재고, 글자에 가장 불리한 배경 부분을 기준으로 판정',
+    '외곽선이 있는 글자는 「글자색 ↔ 배경」과 「외곽선 색 ↔ 외곽선 바깥 배경」 중 더 좋은 쪽으로 판정',
+    '같은 글자 레이어를 여러 개 겹쳐 만든 테두리 효과는 하나로 묶어 판정',
+    '수정안은 같은 색조에서 밝기만 바꿔 기준을 여유 있게 넘는 가장 가까운 색(일반 4.7, 큰 글자·아이콘 3.2 목표)',
+    '다른 대비 플러그인은 사진·그라데이션 위 글자를 건너뛰는 경우가 있어 결과 개수가 다를 수 있습니다. 이 도구는 그런 글자도 픽셀로 재서 판정합니다.',
+  ];
+  const LIMITS = [
+    '시안에 없는 상태(마우스를 올렸을 때, 포커스, 선택됨, 오류 상태)',
+    '버튼 테두리·입력창 외곽선·벡터 아이콘의 3 : 1 기준(아이콘 글꼴은 포함)',
+    '슬라이드 뒤 카드처럼 시안 화면에 보이지 않는 글자(목록으로만 알림)',
+    '그림자·블렌드 모드 같은 효과는 일부만 반영됨',
+  ];
+
+  const state = { results: null, fileKey: null, scanning: false, hasFrames: false };
+  const el = id => document.getElementById(id);
+
+  function send(message) {
+    parent.postMessage({ pluginMessage: message }, '*');
+  }
+
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function swatch(color) {
+    const node = make('span', 'swatch');
+    node.style.background = color;
+    node.title = color;
+    return node;
+  }
+
+  function whyText(why) {
+    if (!why) return '';
+    return why.split(',').map(w => WHY_LABELS[w] || w).join(' · ');
+  }
+
+  function itemWhy(item) {
+    const parts = [];
+    if (item.stacked > 1) parts.push('같은 글자 레이어 ' + item.stacked + '개가 겹친 테두리 효과 — 하나로 묶어 판정');
+    const why = whyText(item.why);
+    if (why) parts.push(why);
+    return parts.join(' · ');
+  }
+
+  function setStatus(text, isError) {
+    const status = el('status');
+    status.textContent = text;
+    status.classList.toggle('error', !!isError);
+  }
+
+  function itemRow(item, valueText) {
+    const li = make('li');
+    const name = make('span', 'name', item.t);
+    name.title = item.t;
+    li.appendChild(name);
+    if (valueText) li.appendChild(make('span', 'value', valueText));
+    const go = make('button', 'link', '이동');
+    go.addEventListener('click', () => send({ type: 'focus', id: item.nid || item.id }));
+    li.appendChild(go);
+    return li;
+  }
+
+  function fixText(pair) {
+    const parts = [];
+    if (pair.changeText) parts.push('글자 ' + pair.changeText.hex + ' (' + pair.changeText.ratio + ')');
+    if (pair.changeBackground) parts.push('배경 ' + pair.changeBackground.hex + ' (' + pair.changeBackground.ratio + ')');
+    return parts.length ? '→ 수정안: ' + parts.join(' 또는 ') : '→ 밝기만 바꿔서는 기준을 맞출 수 없음';
+  }
+
+  function renderPair(pair) {
+    const box = make('div', 'pair');
+    const head = make('div', 'pair-head');
+    head.appendChild(swatch(pair.fg));
+    head.appendChild(document.createTextNode(pair.fg + ' on '));
+    head.appendChild(swatch(pair.bg));
+    head.appendChild(document.createTextNode(pair.bg));
+    head.appendChild(make('span', 'ratio', pair.worst + ' / ' + pair.req));
+    box.appendChild(head);
+    box.appendChild(make('div', 'fix', fixText(pair)));
+    const list = make('ul');
+    for (const item of pair.items) {
+      const li = itemRow(item, String(item.r));
+      const why = itemWhy(item);
+      if (why) li.querySelector('.name').appendChild(make('span', 'why', why));
+      list.appendChild(li);
+    }
+    box.appendChild(list);
+    return box;
+  }
+
+  function renderSection(title, items, valueOf, note) {
+    const details = make('details');
+    details.appendChild(make('summary', null, title + ' (' + items.length + ')'));
+    if (note) details.appendChild(make('div', 'note', note));
+    const list = make('ul');
+    for (const item of items) {
+      const li = itemRow(item, valueOf ? valueOf(item) : '');
+      const why = itemWhy(item);
+      if (why) li.querySelector('.name').appendChild(make('span', 'why', why));
+      list.appendChild(li);
+    }
+    details.appendChild(list);
+    return details;
+  }
+
+  function countsLine(result) {
+    const line = make('div', 'summary');
+    if (result.error) {
+      line.appendChild(make('strong', 'fail', '점검 오류'));
+      return line;
+    }
+    const c = result.counts;
+    line.appendChild(document.createTextNode('텍스트 ' + c.text + '개 중 '));
+    line.appendChild(make('strong', c.fail ? 'fail' : 'ok', c.fail ? '실패 ' + c.fail + '개' : '실패 없음'));
+    line.appendChild(document.createTextNode(' · 직접 확인 ' + c.check + '개'));
+    return line;
+  }
+
+  function renderFrame(result, index) {
+    const section = make('section', 'frame');
+    section.id = 'frame-' + index;
+    const fold = make('details');
+    fold.open = true;
+    const head = make('summary', 'frame-head');
+    head.appendChild(make('div', 'frame-title', result.frame));
+    head.appendChild(countsLine(result));
+    fold.appendChild(head);
+    section.appendChild(fold);
+    const box = make('div', 'frame-body');
+    fold.appendChild(box);
+    if (result.error) {
+      box.appendChild(make('div', 'status error', '점검 중 오류: ' + result.error));
+      return section;
+    }
+    const c = result.counts;
+
+    const sharedColors = result.suggestions.sharedColors;
+    if (sharedColors.length) {
+      const sharedBox = make('div', 'shared');
+      sharedBox.appendChild(make('div', null, '한 색만 바꿔 여러 건을 해결할 수 있는 색'));
+      for (const shared of sharedColors) {
+        const line = make('div');
+        line.appendChild(swatch(shared.color));
+        line.appendChild(document.createTextNode(' ' + shared.color + ' → '));
+        line.appendChild(swatch(shared.fix.hex));
+        line.appendChild(document.createTextNode(' ' + shared.fix.hex + ' (' + shared.itemCount + '건 해결)'));
+        sharedBox.appendChild(line);
+      }
+      box.appendChild(sharedBox);
+    }
+
+    for (const pair of result.suggestions.pairs) box.appendChild(renderPair(pair));
+    if (c.fail > result.fails.length) {
+      box.appendChild(make('div', 'note', '실패가 많아 대비가 낮은 순서로 ' + result.fails.length + '개만 표시했습니다.'));
+    }
+
+    if (result.check.length) {
+      box.appendChild(renderSection('직접 확인 필요', result.check, null, '자동 판정이 어려운 항목입니다. 화면을 보고 판단해 주세요.'));
+    }
+    if (result.iconFail.length) {
+      box.appendChild(renderSection('아이콘 실패 (기준 3:1)', result.iconFail, i => i.r + ' / ' + i.req));
+    }
+    if (result.border.length) {
+      box.appendChild(renderSection('경계값 (통과했지만 기준선 근처)', result.border, i => i.r + ' / ' + i.req));
+    }
+    if (result.hidden.length) {
+      box.appendChild(renderSection('화면 밖이라 점검 못 함', result.hidden, null,
+        '슬라이드 뒤 카드처럼 시안 화면에 보이지 않는 글자입니다. 실제 사이트에서는 보일 수 있으니 필요하면 화면 안에 놓고 다시 점검하세요.'));
+    }
+    return section;
+  }
+
+  function renderOverview(results) {
+    const box = make('div', 'overview');
+    box.appendChild(make('div', 'overview-title', '프레임 ' + results.length + '개 점검 결과 — 누르면 해당 프레임으로 이동'));
+    results.forEach((result, index) => {
+      const row = make('button', 'overview-row');
+      row.appendChild(make('span', 'overview-name', result.frame));
+      let text;
+      if (result.error) text = '오류';
+      else text = (result.counts.fail ? '실패 ' + result.counts.fail : '실패 없음') + ' · 확인 ' + result.counts.check;
+      const value = make('span', result.error || result.counts.fail ? 'overview-value fail' : 'overview-value ok', text);
+      row.appendChild(value);
+      row.addEventListener('click', () => {
+        const target = document.getElementById('frame-' + index);
+        if (!target) return;
+        target.querySelector('details').open = true;
+        target.scrollIntoView({ block: 'start' });
+      });
+      box.appendChild(row);
+    });
+    return box;
+  }
+
+  function render(results) {
+    const main = el('results');
+    main.textContent = '';
+    main.scrollTop = 0;
+    if (results.length > 1) main.appendChild(renderOverview(results));
+    results.forEach((result, index) => main.appendChild(renderFrame(result, index)));
+    main.appendChild(renderGuide());
+  }
+
+  function renderGuide() {
+    const box = make('div', 'guide');
+    const criteria = make('details');
+    criteria.appendChild(make('summary', null, '점검 기준'));
+    const criteriaList = make('ul');
+    for (const line of CRITERIA) criteriaList.appendChild(make('li', null, line));
+    criteria.appendChild(criteriaList);
+    box.appendChild(criteria);
+    const limits = make('details');
+    limits.appendChild(make('summary', null, '이 점검이 보지 않는 것'));
+    const limitList = make('ul');
+    for (const line of LIMITS) limitList.appendChild(make('li', null, line));
+    limits.appendChild(limitList);
+    box.appendChild(limits);
+    return box;
+  }
+
+  function layerLink(id) {
+    if (!state.fileKey) return null;
+    return 'https://www.figma.com/design/' + state.fileKey + '/?node-id=' + id.replace(/:/g, '-');
+  }
+
+  function itemLabel(item) {
+    const link = layerLink(item.id);
+    const label = link ? '[' + item.t + '](' + link + ')' : item.t;
+    return item.stacked > 1 ? label + '(겹친 레이어 ' + item.stacked + '개)' : label;
+  }
+
+  function cell(text) {
+    return String(text).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  }
+
+  function reportFor(result) {
+    const lines = [];
+    lines.push('## ' + result.frame);
+    if (result.error) {
+      lines.push('점검 중 오류: ' + result.error);
+      return lines.join('\n');
+    }
+    const c = result.counts;
+    const pairs = result.suggestions.pairs;
+    const failText = c.fail ? '실패 ' + c.fail + '개(원인 ' + pairs.length + '가지)' : '실패 없음';
+    lines.push('**결론: 텍스트 ' + c.text + '개 중 ' + failText + ', 직접 확인 ' + c.check + '개.**');
+    for (const shared of result.suggestions.sharedColors) {
+      lines.push('- ' + shared.color + ' 한 색을 ' + shared.fix.hex + '로 바꾸면 ' + shared.itemCount + '건 해결');
+    }
+    let section = 0;
+    if (pairs.length) {
+      lines.push('');
+      lines.push('### ' + (++section) + '. AA 실패 — 원인별');
+      lines.push('| 우선순위 | 원인 (글자색 → 배경색) | 대비 / 기준 | 해당 요소 | 수정안 |');
+      lines.push('|---|---|---|---|---|');
+      pairs.forEach((pair, i) => {
+        const items = pair.items.map(item => cell(itemLabel(item))).join(', ');
+        lines.push('| ' + (i + 1) + ' | ' + pair.fg + ' → ' + pair.bg + ' | ' + pair.worst + ' / ' + pair.req + ' | ' + items + ' | ' + cell(fixText(pair).replace('→ 수정안: ', '')) + ' |');
+      });
+    }
+    if (result.check.length) {
+      lines.push('');
+      lines.push('### ' + (++section) + '. 직접 확인 필요');
+      for (const item of result.check) lines.push('- ' + itemLabel(item) + (item.why ? ' — ' + whyText(item.why) : ''));
+    }
+    const notes = [];
+    if (result.iconFail.length) notes.push('- 아이콘(3:1) 실패: ' + result.iconFail.map(i => itemLabel(i) + ' ' + i.r).join(', '));
+    if (result.border.length) notes.push('- 경계값(통과했지만 기준선 근처): ' + result.border.map(i => itemLabel(i) + ' ' + i.r).join(', '));
+    if (result.hidden.length) notes.push('- 화면 밖이라 점검 못 한 글자 ' + c.hidden + '개: ' + result.hidden.map(i => i.t).join(', '));
+    if (notes.length) {
+      lines.push('');
+      lines.push('### ' + (++section) + '. 참고');
+      lines.push(...notes);
+    }
+    return lines.join('\n');
+  }
+
+  function buildReport(results) {
+    const lines = ['> ' + NOTICE, ''];
+    lines.push(results.map(reportFor).join('\n\n'));
+    lines.push('');
+    lines.push('### 점검 기준');
+    for (const line of CRITERIA) lines.push('- ' + line);
+    lines.push('');
+    lines.push('### 이 점검이 보지 않는 것');
+    for (const line of LIMITS) lines.push('- ' + line);
+    return lines.join('\n');
+  }
+
+  function copyText(text) {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    document.body.removeChild(area);
+    return ok;
+  }
+
+  function showLoading(text) {
+    const button = el('scan');
+    button.textContent = '';
+    button.appendChild(make('span', 'spinner'));
+    button.appendChild(document.createTextNode('점검 중…'));
+    const main = el('results');
+    main.textContent = '';
+    const box = make('div', 'loading');
+    box.appendChild(make('div', 'spinner'));
+    box.appendChild(make('div', null, text));
+    box.appendChild(make('div', 'note', '프레임 하나에 10초 안팎 걸립니다. 창을 닫지 말고 기다려 주세요.'));
+    main.appendChild(box);
+  }
+
+  function updateLoading(text) {
+    const label = document.querySelector('.loading > div:nth-child(2)');
+    if (label) label.textContent = text;
+  }
+
+  function stopLoading() {
+    el('scan').textContent = '점검하기';
+  }
+
+  el('scan').addEventListener('click', () => {
+    state.scanning = true;
+    el('scan').disabled = true;
+    el('copy').disabled = true;
+    setStatus('');
+    showLoading('점검을 준비하고 있습니다…');
+    send({ type: 'scan' });
+  });
+
+  const resizeHandle = el('resize');
+  let drag = null;
+
+  resizeHandle.addEventListener('pointerdown', event => {
+    drag = { x: event.screenX, y: event.screenY, width: window.innerWidth, height: window.innerHeight, pending: null };
+    resizeHandle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+
+  resizeHandle.addEventListener('pointermove', event => {
+    if (!drag) return;
+    const size = { width: drag.width + event.screenX - drag.x, height: drag.height + event.screenY - drag.y };
+    if (drag.pending) {
+      drag.pending = size;
+      return;
+    }
+    drag.pending = size;
+    requestAnimationFrame(() => {
+      if (!drag || !drag.pending) return;
+      send({ type: 'resize', width: drag.pending.width, height: drag.pending.height });
+      drag.pending = null;
+    });
+  });
+
+  function endResize(event) {
+    if (!drag) return;
+    send({ type: 'resize', width: drag.width + event.screenX - drag.x, height: drag.height + event.screenY - drag.y, done: true });
+    drag = null;
+  }
+
+  resizeHandle.addEventListener('pointerup', endResize);
+  resizeHandle.addEventListener('pointercancel', endResize);
+
+  el('notice').textContent = NOTICE;
+  el('guide').appendChild(renderGuide());
+
+  el('copy').addEventListener('click', () => {
+    if (!state.results) return;
+    const ok = copyText(buildReport(state.results));
+    send({ type: 'notify', message: ok ? '점검 결과를 복사했습니다.' : '복사하지 못했습니다. 다시 시도해 주세요.' });
+  });
+
+  window.onmessage = event => {
+    const msg = event.data && event.data.pluginMessage;
+    if (!msg) return;
+    if (msg.type === 'selection') {
+      const names = msg.frames.map(f => f.name);
+      const label = el('selection');
+      label.textContent = '';
+      if (names.length) {
+        label.appendChild(make('strong', 'count', '프레임 ' + names.length + '개'));
+        label.appendChild(document.createTextNode(' 점검 예정: ' + names.join(', ')));
+      } else {
+        label.appendChild(document.createTextNode('프레임을 선택해 주세요.'));
+      }
+      if (msg.otherCount) label.appendChild(document.createTextNode(' (프레임이 아닌 ' + msg.otherCount + '개는 제외)'));
+      state.hasFrames = names.length > 0;
+      el('scan').disabled = state.scanning || !state.hasFrames;
+    } else if (msg.type === 'start') {
+      updateLoading('점검을 시작합니다…');
+    } else if (msg.type === 'progress') {
+      updateLoading('점검 중 (' + (msg.index + 1) + '/' + msg.total + ')\n' + msg.name);
+    } else if (msg.type === 'done') {
+      state.results = msg.results;
+      state.fileKey = msg.fileKey;
+      stopLoading();
+      render(msg.results);
+      const failed = msg.results.filter(r => r.error).length;
+      const failCount = msg.results.reduce((sum, r) => sum + (r.counts ? r.counts.fail : 0), 0);
+      let summaryText = '점검 완료 · 프레임 ' + msg.results.length + '개 · 실패 ' + failCount + '건';
+      if (failed) summaryText += ' · 오류 ' + failed + '개 프레임';
+      setStatus(summaryText, failed > 0);
+      state.scanning = false;
+      el('copy').disabled = false;
+      el('scan').disabled = !state.hasFrames;
+    } else if (msg.type === 'error') {
+      setStatus(msg.message, true);
+      if (state.scanning) {
+        stopLoading();
+        const main = el('results');
+        main.textContent = '';
+        if (state.results) render(state.results);
+      }
+      state.scanning = false;
+      el('scan').disabled = !state.hasFrames;
+    }
+  };
+</script>
+</body>
+</html>
